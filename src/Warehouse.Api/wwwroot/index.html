@@ -1,0 +1,473 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warehouse — Складський облік</title>
+<style>
+*{box-sizing:border-box}
+:root{
+    --bg:#f4f6f9;--card:#fff;--text:#172033;
+    --muted:#758196;--border:#e4e9f0;
+    --accent:#2563eb;--nav:#111827;
+}
+body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 system-ui,-apple-system,sans-serif;
+}
+header{
+    background:var(--nav);color:white;
+    padding:18px 32px;display:flex;
+    align-items:center;justify-content:space-between;
+}
+.brand{font-size:20px;font-weight:750;letter-spacing:-.6px}
+.status{color:#86efac;font-size:12px}
+main{max-width:1450px;margin:auto;padding:28px}
+h1{font-size:28px;letter-spacing:-1px;margin:0 0 20px}
+h2{font-size:17px;margin:0 0 18px;letter-spacing:-.3px}
+.metrics{
+    display:grid;grid-template-columns:repeat(3,1fr);
+    gap:16px;margin-bottom:20px
+}
+.card{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:12px;padding:20px;min-width:0;
+}
+.metric-label{color:var(--muted);font-size:12px}
+.metric-value{font-size:29px;font-weight:700;margin-top:8px}
+.grid{
+    display:grid;grid-template-columns:1.2fr 1fr;
+    gap:20px;margin-bottom:20px;align-items:start;
+}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--border)}
+th{font-size:11px;color:var(--muted);font-weight:600}
+td{font-size:13px}
+tr:last-child td{border-bottom:0}
+tr.active{background:#eff6ff}
+tr:hover{background:#f8fafc}
+.product-btn{
+    background:none;border:0;color:var(--accent);
+    padding:0;text-align:left;cursor:pointer;font-weight:650
+}
+.detail-grid{
+    display:grid;grid-template-columns:1fr 1fr;
+    gap:12px;margin-bottom:20px
+}
+.detail-item{background:#f7f9fc;padding:12px;border-radius:8px}
+.detail-label{display:block;color:var(--muted);font-size:11px}
+.detail-value{font-weight:650;display:block;margin-top:4px}
+label{display:block;margin-bottom:5px;font-weight:550;font-size:13px}
+input{
+    width:100%;padding:11px;border:1px solid #d9e0ea;
+    border-radius:7px;background:white;font:inherit;color:var(--text)
+}
+input:focus{outline:2px solid #bfdbfe;border-color:var(--accent)}
+.field{margin-bottom:14px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button.primary{
+    background:var(--accent);color:white;border:0;
+    cursor:pointer;border-radius:7px;padding:11px 18px;
+    font-weight:650;font-size:13px
+}
+button.primary:hover{background:#1d4ed8}
+button:disabled{opacity:.55;cursor:wait}
+.message{padding:12px;border-radius:8px;margin-top:14px}
+.success{background:#dcfce7;color:#166534}
+.error{background:#fee2e2;color:#991b1b}
+.report-result{
+    padding:15px;background:#eff6ff;border-radius:8px;
+    margin:16px 0;color:#1e40af
+}
+.muted{color:var(--muted)}
+footer{
+    text-align:center;color:var(--muted);
+    padding:12px 0 24px;font-size:12px
+}
+@media(max-width:1000px){
+    .grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+    main{padding:14px}
+    header{padding:15px}
+    .metrics{grid-template-columns:1fr;gap:8px}
+    .card{padding:15px}
+}
+</style>
+</head>
+<body>
+
+<header>
+    <div class="brand">Warehouse.</div>
+    <div id="status" class="status">Підключення до API...</div>
+</header>
+
+<main>
+<h1>Складський облік</h1>
+
+<section class="metrics">
+    <div class="card">
+        <div class="metric-label">Найменування товарів</div>
+        <div class="metric-value" id="productCount">—</div>
+    </div>
+    <div class="card">
+        <div class="metric-label">Одиниць на складі</div>
+        <div class="metric-value" id="stockCount">—</div>
+    </div>
+    <div class="card">
+        <div class="metric-label">Складів з товарами</div>
+        <div class="metric-value" id="warehouseCount">—</div>
+    </div>
+</section>
+
+<div class="grid">
+    <section class="card">
+        <h2>Товари</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr>
+                    <th>Товар</th>
+                    <th>Склад</th>
+                    <th>Ціна</th>
+                    <th>Залишок</th>
+                </tr></thead>
+                <tbody id="products"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Інформація про товар</h2>
+        <div id="details" class="muted">Оберіть товар</div>
+    </section>
+</div>
+
+<div class="grid">
+    <section class="card">
+        <h2>Нова відвантажувальна операція</h2>
+
+        <form id="shipmentForm">
+            <div class="field">
+                <label for="productName">Назва товару</label>
+                <input id="productName" list="productNames"
+                    placeholder="Оберіть або введіть назву" required>
+                <datalist id="productNames"></datalist>
+            </div>
+
+            <div class="form-row">
+                <div class="field">
+                    <label for="quantity">Кількість</label>
+                    <input id="quantity" type="number" min="1"
+                        value="1" required>
+                </div>
+                <div class="field">
+                    <label for="dispatchNo">Номер відвантаження</label>
+                    <input id="dispatchNo" type="number" min="1"
+                        placeholder="Автоматично">
+                </div>
+            </div>
+
+            <button type="submit" class="primary" id="submitBtn">
+                Створити відвантаження
+            </button>
+        </form>
+
+        <div id="shipmentMessage" role="status"></div>
+    </section>
+
+    <section class="card">
+        <h2>Аналітика відвантажень</h2>
+
+        <div class="field">
+            <label for="reportDate">Дата</label>
+            <input id="reportDate" type="date" value="2026-12-10">
+        </div>
+
+        <button class="primary" id="reportButton" type="button">
+            Показати результати
+        </button>
+
+        <div id="reportResult" role="status"></div>
+        <div id="reportTable" class="table-wrap"></div>
+    </section>
+</div>
+</main>
+
+<footer>
+    WarehouseDB · Microsoft SQL Server · ASP.NET Core
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const currency = new Intl.NumberFormat('uk-UA', {
+    style: 'currency',
+    currency: 'CZK'
+});
+
+const money = value => currency.format(value);
+
+const escapeHtml = value =>
+    String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&':'&amp;',
+        '<':'&lt;',
+        '>':'&gt;',
+        '"':'&quot;',
+        "'":'&#39;'
+    }[char]));
+
+const day = value => escapeHtml(String(value).slice(0,10));
+
+let products = [];
+let selectedId = null;
+let detailRequest = 0;
+
+async function api(url, options = {}) {
+    const response = await fetch(url, options);
+    const raw = await response.text();
+
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        data = null;
+    }
+
+    if (!response.ok) {
+        const error = new Error(
+            data?.message ?? data?.detail ??
+            data?.title ?? 'Помилка сервера'
+        );
+        error.code = data?.code;
+        error.status = response.status;
+        throw error;
+    }
+
+    return data;
+}
+
+function renderProducts() {
+    $('products').innerHTML = products.map(p => `
+        <tr class="${p.productId === selectedId ? 'active' : ''}">
+            <td>
+                <button class="product-btn"
+                    data-id="${p.productId}">
+                    ${escapeHtml(p.name)}
+                </button>
+            </td>
+            <td>${escapeHtml(p.warehouseName)}</td>
+            <td>${money(p.unitPrice)}</td>
+            <td>${p.stockQuantity}</td>
+        </tr>
+    `).join('');
+}
+
+async function loadProducts(preferredId = null) {
+    products = await api('/api/products');
+
+    $('productCount').textContent = products.length;
+    $('stockCount').textContent =
+        products.reduce((sum,p) => sum + p.stockQuantity,0);
+    $('warehouseCount').textContent =
+        new Set(products.map(p => p.warehouseId)).size;
+
+    $('productNames').innerHTML =
+        [...new Set(products.map(p => p.name))]
+        .map(name => `<option value="${escapeHtml(name)}"></option>`)
+        .join('');
+
+    selectedId = preferredId ?? selectedId ?? products[0]?.productId;
+
+    renderProducts();
+
+    if (selectedId) await loadDetails(selectedId);
+}
+
+async function loadDetails(id) {
+    const request = ++detailRequest;
+    selectedId = id;
+    renderProducts();
+
+    try {
+        const data = await api(`/api/products/${id}`);
+
+        if (request !== detailRequest) return;
+
+        const p = data.product;
+
+        $('details').innerHTML = `
+            <h2>${escapeHtml(p.name)}</h2>
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <span class="detail-label">Склад</span>
+                    <span class="detail-value">
+                        ${escapeHtml(p.warehouseName)}
+                    </span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Постачальник</span>
+                    <span class="detail-value">
+                        ${escapeHtml(p.supplierName)}
+                    </span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Ціна</span>
+                    <span class="detail-value">${money(p.unitPrice)}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Залишок</span>
+                    <span class="detail-value">${p.stockQuantity}</span>
+                </div>
+            </div>
+            <h2>Історія відвантажень</h2>
+            ${data.shipments.length ? `
+                <div class="table-wrap">
+                <table>
+                    <thead><tr>
+                        <th>Номер</th>
+                        <th>Дата</th>
+                        <th>К-сть</th>
+                        <th>Сума</th>
+                    </tr></thead>
+                    <tbody>
+                    ${data.shipments.map(s => `
+                        <tr>
+                            <td>#${s.dispatchNo}</td>
+                            <td>${day(s.shippedOn)}</td>
+                            <td>${s.quantity}</td>
+                            <td>${money(s.totalAmount)}</td>
+                        </tr>
+                    `).join('')}
+                    </tbody>
+                </table>
+                </div>
+            ` : '<p>Відвантаження відсутні.</p>'}
+        `;
+    } catch (error) {
+        if (request === detailRequest) {
+            $('details').textContent = error.message;
+        }
+    }
+}
+
+$('products').addEventListener('click', event => {
+    const button = event.target.closest('[data-id]');
+    if (button) loadDetails(Number(button.dataset.id));
+});
+
+$('shipmentForm').addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const button = $('submitBtn');
+    const message = $('shipmentMessage');
+
+    message.className = '';
+    message.textContent = '';
+    button.disabled = true;
+
+    try {
+        const shipment = await api('/api/shipments', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                productName:$('productName').value.trim(),
+                quantity:Number($('quantity').value),
+                dispatchNo:$('dispatchNo').value
+                    ? Number($('dispatchNo').value)
+                    : null
+            })
+        });
+
+        message.className = 'message success';
+        message.textContent =
+            `Відвантаження #${shipment.dispatchNo} створено.`;
+
+        $('quantity').value = 1;
+        $('dispatchNo').value = '';
+
+        await loadProducts(shipment.productId);
+
+        if ($('reportDate').value === String(shipment.shippedOn).slice(0,10)) {
+            await loadReports();
+        }
+    } catch (error) {
+        message.className = 'message error';
+        message.textContent =
+            `${error.code ? 'Помилка БД ' + error.code + ': ' : ''}
+             ${error.message}
+             ${error.status ? '(HTTP ' + error.status + ')' : ''}`;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+async function loadReports() {
+    const date = $('reportDate').value;
+    if (!date) return;
+
+    const button = $('reportButton');
+    button.disabled = true;
+
+    try {
+        const [scalar, rows] = await Promise.all([
+            api('/api/reports/most-expensive?date='
+                + encodeURIComponent(date)),
+            api('/api/reports/shipments?date='
+                + encodeURIComponent(date))
+        ]);
+
+        $('reportResult').className = 'report-result';
+        $('reportResult').innerHTML = `
+            <strong>Найдорожчий відвантажений товар</strong>
+            <div>${escapeHtml(scalar.result)}</div>
+        `;
+
+        $('reportTable').innerHTML = rows.length ? `
+            <table>
+                <thead><tr>
+                    <th>Товар</th>
+                    <th>К-сть</th>
+                    <th>Сума</th>
+                </tr></thead>
+                <tbody>
+                    ${rows.map(row => `
+                        <tr>
+                            <td>${escapeHtml(row.productName)}</td>
+                            <td>${row.quantity}</td>
+                            <td>${money(row.totalAmount)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        ` : '<p class="muted">Відвантаження відсутні.</p>';
+    } catch (error) {
+        $('reportResult').className = 'message error';
+        $('reportResult').textContent = error.message;
+        $('reportTable').innerHTML = '';
+    } finally {
+        button.disabled = false;
+    }
+}
+
+$('reportButton').addEventListener('click', loadReports);
+
+(async function init() {
+    try {
+        await api('/api/health');
+
+        $('status').textContent = '● База даних підключена';
+
+        await Promise.all([
+            loadProducts(),
+            loadReports()
+        ]);
+    } catch (error) {
+        $('status').textContent = '● Помилка підключення';
+        $('status').style.color = '#fca5a5';
+        $('details').textContent = error.message;
+    }
+})();
+</script>
+</body>
+</html>

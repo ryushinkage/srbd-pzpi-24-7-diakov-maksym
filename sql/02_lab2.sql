@@ -106,7 +106,7 @@ BEGIN
 
         RAISERROR(
             N'Product registration is prohibited outside working hours.',
-            16,
+            10,
             1
         );
 
@@ -178,3 +178,4 @@ BEGIN
     WHERE RowNum % 2 = 0;
 END;
 GO
+
